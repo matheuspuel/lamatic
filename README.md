@@ -4,6 +4,8 @@ Build AI workflows in the browser, then run them from your code through the HTTP
 
 **Production:** https://lamatic.matheuspuel.workers.dev
 
+**HTTP API docs:** https://lamatic-api.matheuspuel.workers.dev/v1/docs
+
 > **Status:** scaffold. A workflow is currently a list of text transformation steps (`uppercase`, `suffix`, ...). The dummy engine in `packages/shared/src/Engine.ts` is where real AI steps will go.
 
 ## Architecture
@@ -26,7 +28,7 @@ alchemy.run.ts               Infrastructure (Alchemy v2), one stack per stage
 
 - **Effect v4** everywhere. The server has two entry points:
   - The web client uses **Effect RPC** (`LamaticRpcs` in `packages/shared/src/Rpc.ts`).
-  - The SDK uses **Effect HttpApi** (`LamaticApi` in `packages/shared/src/Api.ts`), with an OpenAPI document at `/v1/openapi.json`.
+  - The SDK uses **Effect HttpApi** (`LamaticApi` in `packages/shared/src/Api.ts`), with an OpenAPI document at `/v1/openapi.json` and a Scalar API reference at `/v1/docs`.
 - **Auth:**
   - Users sign up with email and password, hashed with PBKDF2-SHA256.
   - The web app gets a session token (`lms_...`).
