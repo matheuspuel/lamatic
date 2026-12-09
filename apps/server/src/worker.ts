@@ -7,6 +7,7 @@ import * as Option from "effect/Option"
 import * as HttpRouter from "effect/http/HttpRouter"
 import { AppLive } from "./App.ts"
 import { Database } from "./Database.ts"
+import { workerName } from "./workerName.ts"
 
 /**
  * The API Worker: serves Effect RPC at `/rpc` (web client) and the public
@@ -15,9 +16,8 @@ import { Database } from "./Database.ts"
 export default Cloudflare.Worker(
   "Api",
   Effect.map(Effect.serviceOption(Alchemy.Stage), (stage) => ({
-    // Fixed name in production (https://lamatic-api.<subdomain>.workers.dev);
-    // other stages keep Alchemy's derived per-stage name so they don't collide.
-    ...(Option.contains(stage, "prod") ? { name: "lamatic-api" } : {}),
+    // Predictable names in production and PR previews (see `workerName`).
+    ...Option.match(stage, { onNone: () => ({}), onSome: (stage) => workerName("lamatic-api", stage) }),
     main: import.meta.url,
     // `alchemy dev` serves the API here (the e2e tests rely on fixed ports).
     dev: { port: 1337, strictPort: true }

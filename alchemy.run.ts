@@ -6,6 +6,7 @@ import * as State from "alchemy/State"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import Api from "./apps/server/src/worker.ts"
+import { workerName } from "./apps/server/src/workerName.ts"
 
 /**
  * Infrastructure for one stage (`prod`, `pr-<number>`, `dev_<user>`, ...):
@@ -30,9 +31,8 @@ export default Alchemy.Stack(
     const api = yield* Api
 
     const web = yield* Cloudflare.Website.Vite("Web", {
-      // Fixed name in production (https://lamatic.matheuspuel.workers.dev);
-      // other stages keep Alchemy's derived per-stage name so they don't collide.
-      ...(stage === "prod" ? { name: "lamatic" } : {}),
+      // Predictable names in production and PR previews (see `workerName`).
+      ...workerName("lamatic", stage),
       rootDir: "apps/web",
       dev: { port: 5173, strictPort: true },
       env: {
