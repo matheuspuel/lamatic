@@ -19,7 +19,7 @@ const make = Effect.gen(function*() {
 
   return {
     /** Hashes a password as a PHC string: `$pbkdf2-sha256$i=<iterations>,l=32$<salt>$<hash>`. */
-    hashPassword: (plain: string) => password.hash(plain).pipe(Effect.orDie),
+    hashPassword: (plain: string) => password.hash(plain),
 
     /** Checks a password against a stored PHC string. Malformed hashes never match. */
     verifyPassword: ({ password: plain, stored }: { readonly password: string; readonly stored: string }) =>

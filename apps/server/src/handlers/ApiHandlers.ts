@@ -6,6 +6,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { Auth } from "../services/Auth.ts"
 import { Workflows } from "../services/Workflows.ts"
 import { withUser } from "./CurrentUser.ts"
+import { dieOnUnexpected } from "./Unexpected.ts"
 
 /** Server side of `ApiKeyAuth`: resolves the API token to its owner. */
 export const ApiKeyAuthLive = Layer.effect(ApiKeyAuth)(
@@ -14,7 +15,7 @@ export const ApiKeyAuthLive = Layer.effect(ApiKeyAuth)(
     return {
       bearer: (httpEffect, { credential }) =>
         Effect.flatMap(
-          auth.userForApiToken(Redacted.value(credential)),
+          dieOnUnexpected(auth.userForApiToken(Redacted.value(credential))),
           (user) => Effect.provideService(httpEffect, CurrentUser, user)
         )
     }
@@ -27,9 +28,9 @@ export const WorkflowsApiLive = HttpApiBuilder.group(
   Effect.fnUntraced(function*(handlers) {
     const workflows = yield* Workflows
     return handlers
-      .handle("list", () => withUser((user) => workflows.list(user.id)))
-      .handle("get", ({ params }) => withUser((user) => workflows.get({ userId: user.id, id: params.id })))
+      .handle("list", () => withUser((user) => dieOnUnexpected(workflows.list(user.id))))
+      .handle("get", ({ params }) => withUser((user) => dieOnUnexpected(workflows.get({ userId: user.id, id: params.id }))))
       .handle("run", ({ params, payload }) =>
-        withUser((user) => workflows.run({ userId: user.id, id: params.id, text: payload.text })))
+        withUser((user) => dieOnUnexpected(workflows.run({ userId: user.id, id: params.id, text: payload.text }))))
   })
 )

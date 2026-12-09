@@ -41,7 +41,7 @@ const make = Effect.gen(function*() {
       FROM api_tokens WHERE user_id = ${userId} AND revoked_at IS NULL
       ORDER BY created_at DESC, id`
     return rows.map(toInfo)
-  }, Effect.catchTag("SqlError", Effect.die))
+  })
 
   const create = Effect.fn("ApiTokens.create")(function*({ userId, name }: { readonly userId: UserId; readonly name: string }) {
     const token = yield* crypto.generateToken(API_TOKEN_PREFIX)
@@ -55,7 +55,7 @@ const make = Effect.gen(function*() {
       token,
       info: toInfo({ id, name, token_prefix: prefix, created_at: createdAt, last_used_at: null })
     })
-  }, Effect.catchTag("SqlError", Effect.die))
+  })
 
   const revoke = Effect.fn("ApiTokens.revoke")(function*({ userId, id }: { readonly userId: UserId; readonly id: ApiTokenId }) {
     const [row] = yield* sql<{ id: string }>`SELECT id FROM api_tokens
@@ -63,7 +63,7 @@ const make = Effect.gen(function*() {
     if (!row) return yield* new ApiTokenNotFound({ tokenId: id })
     const now = (yield* DateTime.nowAsDate).toISOString()
     yield* sql`UPDATE api_tokens SET revoked_at = ${now} WHERE id = ${id} AND user_id = ${userId}`
-  }, Effect.catchTag("SqlError", Effect.die))
+  })
 
   return { list, create, revoke } as const
 })
