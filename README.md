@@ -94,10 +94,12 @@ Stages:
 | Trigger | Stage | |
 |---|---|---|
 | push to `main` | `prod` | deployed after typecheck, tests and e2e pass |
-| pull request | `pr-<number>` | preview, deployed after the checks pass; URLs are posted as a PR comment |
+| pull request | `pr-<number>` | preview, deployed after the checks pass; Alchemy posts the URLs as a PR comment |
 | pull request closed | `pr-<number>` | destroyed |
 
 All of this lives in `.github/workflows/ci.yml`.
+
+The preview comment is a `GitHub.Comment` resource in `alchemy.run.ts`. It is declared only when `PULL_REQUEST` and `GITHUB_REPOSITORY` are set, which CI does for pull requests. Because it has a stable id, each push updates the same comment instead of adding a new one. It authenticates with the workflow's built-in `GITHUB_TOKEN` (the jobs have `pull-requests: write`), so it needs no extra secret. When the preview is destroyed, Alchemy keeps the comment on the PR as history.
 
 ### One-time setup
 

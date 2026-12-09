@@ -94,6 +94,10 @@ jobs:
       STAGE: pr-${{ github.event.number }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Used by alchemy.run.ts to post/update the preview comment (GitHub.Comment).
+      PULL_REQUEST: ${{ github.event.number }}
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -107,18 +111,6 @@ jobs:
           set -o pipefail
           pnpm alchemy deploy --stage "$STAGE" --yes --no-input | tee deploy.log
           ./.github/scripts/stack-outputs.sh deploy.log >> "$GITHUB_OUTPUT"
-      - uses: marocchino/sticky-pull-request-comment@v2
-        with:
-          header: preview
-          message: |
-            ### Preview deployed: `${{ env.STAGE }}`
-
-            | | URL |
-            |---|---|
-            | Web | ${{ steps.deploy.outputs.web_url }} |
-            | API | ${{ steps.deploy.outputs.api_url }} |
-
-            Commit: ${{ github.event.pull_request.head.sha }}
 
   deploy-production:
     name: Deploy production
@@ -166,6 +158,9 @@ jobs:
       STAGE: pr-${{ github.event.number }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # The stack still declares the preview comment; Alchemy keeps it on the PR on destroy.
+      PULL_REQUEST: ${{ github.event.number }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -181,8 +176,3 @@ jobs:
             exit 1
           fi
           pnpm alchemy destroy --stage "$STAGE" --yes --no-input
-      - uses: marocchino/sticky-pull-request-comment@v2
-        with:
-          header: preview
-          message: |
-            ### Preview `${{ env.STAGE }}` destroyed
