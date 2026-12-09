@@ -14,7 +14,6 @@ export default Cloudflare.Worker(
   "Api",
   {
     main: import.meta.url,
-    compatibility: { flags: ["nodejs_compat"] },
     // `alchemy dev` serves the API here (the e2e tests rely on fixed ports).
     dev: { port: 1337, strictPort: true }
   },
