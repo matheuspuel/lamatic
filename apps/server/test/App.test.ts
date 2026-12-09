@@ -21,6 +21,17 @@ describe("App (RPC + HTTP API)", () => {
       expect(yield* Effect.promise(() => response.json())).toEqual({ status: "ok" })
     }))
 
+  it.effect("serves the Scalar API reference", () =>
+    Effect.gen(function*() {
+      const server = yield* makeTestServer
+      const response = yield* Effect.promise(() => server.fetch(`${BASE_URL}/v1/docs`))
+      expect(response.status).toBe(200)
+      expect(response.headers.get("content-type")).toContain("text/html")
+      const html = yield* Effect.promise(() => response.text())
+      expect(html).toContain("@scalar/api-reference")
+      expect(html).toContain("/v1/workflows")
+    }))
+
   it.effect("signs up, logs in and out", () =>
     Effect.gen(function*() {
       const server = yield* makeTestServer
