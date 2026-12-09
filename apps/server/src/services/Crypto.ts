@@ -31,7 +31,9 @@ const timingSafeEqual = (a: Uint8Array, b: Uint8Array): boolean => {
   return diff === 0
 }
 
-const derive = (password: string, salt: Uint8Array, iterations: number) =>
+const derive = (
+  { password, salt, iterations }: { readonly password: string; readonly salt: Uint8Array; readonly iterations: number }
+) =>
   Effect.promise(async () => {
     const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"])
     const bits = await crypto.subtle.deriveBits(
@@ -47,16 +49,16 @@ const make = {
   hashPassword: (password: string) =>
     Effect.gen(function*() {
       const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES))
-      const hash = yield* derive(password, salt, ITERATIONS)
+      const hash = yield* derive({ password, salt, iterations: ITERATIONS })
       return `pbkdf2$${ITERATIONS}$${toBase64Url(salt)}$${toBase64Url(hash)}`
     }),
 
-  verifyPassword: (password: string, stored: string) =>
+  verifyPassword: ({ password, stored }: { readonly password: string; readonly stored: string }) =>
     Effect.gen(function*() {
       const [scheme, iterations, salt, hash] = stored.split("$")
       if (scheme !== "pbkdf2" || !iterations || !salt || !hash) return false
       const expected = fromBase64Url(hash)
-      const actual = yield* derive(password, fromBase64Url(salt), Number(iterations))
+      const actual = yield* derive({ password, salt: fromBase64Url(salt), iterations: Number(iterations) })
       return timingSafeEqual(actual, expected)
     }),
 

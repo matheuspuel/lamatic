@@ -43,7 +43,7 @@ const make = Effect.gen(function*() {
     return rows.map(toInfo)
   }, Effect.catchTag("SqlError", Effect.die))
 
-  const create = Effect.fn("ApiTokens.create")(function*(userId: UserId, name: string) {
+  const create = Effect.fn("ApiTokens.create")(function*({ userId, name }: { readonly userId: UserId; readonly name: string }) {
     const token = yield* crypto.generateToken(API_TOKEN_PREFIX)
     const tokenHash = yield* crypto.sha256(token)
     const id = yield* crypto.randomId
@@ -57,7 +57,7 @@ const make = Effect.gen(function*() {
     })
   }, Effect.catchTag("SqlError", Effect.die))
 
-  const revoke = Effect.fn("ApiTokens.revoke")(function*(userId: UserId, id: ApiTokenId) {
+  const revoke = Effect.fn("ApiTokens.revoke")(function*({ userId, id }: { readonly userId: UserId; readonly id: ApiTokenId }) {
     const [row] = yield* sql<{ id: string }>`SELECT id FROM api_tokens
       WHERE id = ${id} AND user_id = ${userId} AND revoked_at IS NULL`
     if (!row) return yield* new ApiTokenNotFound({ tokenId: id })

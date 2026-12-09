@@ -52,7 +52,7 @@ const make = Effect.gen(function*() {
 
   const login = Effect.fn("Auth.login")(function*(input: { readonly email: string; readonly password: string }) {
     const [row] = yield* sql<UserRow>`SELECT * FROM users WHERE email = ${normalizeEmail(input.email)}`
-    const valid = row ? yield* crypto.verifyPassword(input.password, row.password_hash) : false
+    const valid = row ? yield* crypto.verifyPassword({ password: input.password, stored: row.password_hash }) : false
     if (!row || !valid) {
       return yield* new InvalidCredentials({ message: "Invalid email or password" })
     }

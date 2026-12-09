@@ -67,13 +67,13 @@ const make = Effect.gen(function*() {
     return rows.map(toWorkflow)
   }, Effect.catchTag("SqlError", Effect.die))
 
-  const get = Effect.fn("Workflows.get")(function*(userId: UserId, id: WorkflowId) {
+  const get = Effect.fn("Workflows.get")(function*({ userId, id }: { readonly userId: UserId; readonly id: WorkflowId }) {
     const [row] = yield* sql<WorkflowRow>`SELECT * FROM workflows WHERE id = ${id} AND user_id = ${userId}`
     if (!row) return yield* new WorkflowNotFound({ workflowId: id })
     return toWorkflow(row)
   }, Effect.catchTag("SqlError", Effect.die))
 
-  const create = Effect.fn("Workflows.create")(function*(userId: UserId, input: CreateWorkflowInput) {
+  const create = Effect.fn("Workflows.create")(function*({ userId, input }: { readonly userId: UserId; readonly input: CreateWorkflowInput }) {
     const id = yield* crypto.randomId
     const createdAt = (yield* DateTime.nowAsDate).toISOString()
     yield* sql`INSERT INTO workflows (id, user_id, name, steps_json, created_at)
@@ -81,8 +81,10 @@ const make = Effect.gen(function*() {
     return new Workflow({ id: id as WorkflowId, name: input.name, steps: input.steps, createdAt })
   }, Effect.catchTag("SqlError", Effect.die))
 
-  const run = Effect.fn("Workflows.run")(function*(userId: UserId, id: WorkflowId, text: string) {
-    const workflow = yield* get(userId, id)
+  const run = Effect.fn("Workflows.run")(function*(
+    { userId, id, text }: { readonly userId: UserId; readonly id: WorkflowId; readonly text: string }
+  ) {
+    const workflow = yield* get({ userId, id })
     const result = runSteps(workflow.steps, text)
     const runId = yield* crypto.randomId
     const createdAt = (yield* DateTime.nowAsDate).toISOString()
@@ -98,8 +100,8 @@ const make = Effect.gen(function*() {
     })
   }, Effect.catchTag("SqlError", Effect.die))
 
-  const listRuns = Effect.fn("Workflows.listRuns")(function*(userId: UserId, id: WorkflowId) {
-    yield* get(userId, id)
+  const listRuns = Effect.fn("Workflows.listRuns")(function*({ userId, id }: { readonly userId: UserId; readonly id: WorkflowId }) {
+    yield* get({ userId, id })
     const rows = yield* sql<RunRow>`SELECT * FROM workflow_runs
       WHERE workflow_id = ${id} AND user_id = ${userId}
       ORDER BY created_at DESC, id LIMIT 50`

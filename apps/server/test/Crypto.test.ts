@@ -8,9 +8,9 @@ describe("Crypto", () => {
       const crypto = yield* Crypto
       const hash = yield* crypto.hashPassword("correct horse battery staple")
       expect(hash).toMatch(/^pbkdf2\$100000\$[\w-]+\$[\w-]+$/)
-      expect(yield* crypto.verifyPassword("correct horse battery staple", hash)).toBe(true)
-      expect(yield* crypto.verifyPassword("wrong password", hash)).toBe(false)
-      expect(yield* crypto.verifyPassword("anything", "garbage")).toBe(false)
+      expect(yield* crypto.verifyPassword({ password: "correct horse battery staple", stored: hash })).toBe(true)
+      expect(yield* crypto.verifyPassword({ password: "wrong password", stored: hash })).toBe(false)
+      expect(yield* crypto.verifyPassword({ password: "anything", stored: "garbage" })).toBe(false)
     }).pipe(Effect.provide(Crypto.layer)))
 
   it.effect("uses a random salt for every hash", () =>

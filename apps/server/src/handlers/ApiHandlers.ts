@@ -28,8 +28,8 @@ export const WorkflowsApiLive = HttpApiBuilder.group(
     const workflows = yield* Workflows
     return handlers
       .handle("list", () => withUser((user) => workflows.list(user.id)))
-      .handle("get", ({ params }) => withUser((user) => workflows.get(user.id, params.id)))
+      .handle("get", ({ params }) => withUser((user) => workflows.get({ userId: user.id, id: params.id })))
       .handle("run", ({ params, payload }) =>
-        withUser((user) => workflows.run(user.id, params.id, payload.text)))
+        withUser((user) => workflows.run({ userId: user.id, id: params.id, text: payload.text })))
   })
 )

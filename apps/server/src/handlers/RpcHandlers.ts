@@ -38,13 +38,13 @@ export const RpcHandlersLive = LamaticRpcs.toLayer(
       Logout: ({ token }) => auth.logout(token),
       Me: () => withUser(Effect.succeed),
       ListWorkflows: () => withUser((user) => workflows.list(user.id)),
-      CreateWorkflow: (input) => withUser((user) => workflows.create(user.id, input)),
-      GetWorkflow: ({ id }) => withUser((user) => workflows.get(user.id, id)),
+      CreateWorkflow: (input) => withUser((user) => workflows.create({ userId: user.id, input })),
+      GetWorkflow: ({ id }) => withUser((user) => workflows.get({ userId: user.id, id })),
       ListRuns: ({ workflowId }) =>
-        withUser((user) => workflows.listRuns(user.id, workflowId)),
+        withUser((user) => workflows.listRuns({ userId: user.id, id: workflowId })),
       ListApiTokens: () => withUser((user) => apiTokens.list(user.id)),
-      CreateApiToken: ({ name }) => withUser((user) => apiTokens.create(user.id, name)),
-      RevokeApiToken: ({ id }) => withUser((user) => apiTokens.revoke(user.id, id))
+      CreateApiToken: ({ name }) => withUser((user) => apiTokens.create({ userId: user.id, name })),
+      RevokeApiToken: ({ id }) => withUser((user) => apiTokens.revoke({ userId: user.id, id }))
     })
   })
 )
