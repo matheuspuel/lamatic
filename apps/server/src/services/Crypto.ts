@@ -1,78 +1,44 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import { Digest, Kdf, Password, SecureRandom } from "effect/crypto"
+import * as Base64Url from "effect/encoding/Base64Url"
 
 /** PBKDF2 iterations. 100k is the maximum supported by Cloudflare Workers. */
 const ITERATIONS = 100_000
-const SALT_BYTES = 16
-const KEY_BITS = 256
+const TOKEN_BYTES = 32
+
+const PASSWORD_ALGORITHM = Kdf.pbkdf2({ hash: Digest.sha256, iterations: ITERATIONS })
 
 const encoder = new TextEncoder()
 
-const toBase64Url = (bytes: Uint8Array): string => {
-  let binary = ""
-  for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
-}
+const make = Effect.gen(function*() {
+  const password = yield* Password.Password
+  const digest = yield* Digest.Digest
+  const random = yield* SecureRandom.SecureRandom
 
-const fromBase64Url = (value: string): Uint8Array => {
-  const base64 = value.replace(/-/g, "+").replace(/_/g, "/")
-  const binary = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4))
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0))
-}
+  return {
+    /** Hashes a password as a PHC string: `$pbkdf2-sha256$i=<iterations>,l=32$<salt>$<hash>`. */
+    hashPassword: (plain: string) => password.hash(plain).pipe(Effect.orDie),
 
-const toHex = (buffer: ArrayBuffer): string =>
-  Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("")
+    /** Checks a password against a stored PHC string. Malformed hashes never match. */
+    verifyPassword: ({ password: plain, stored }: { readonly password: string; readonly stored: string }) =>
+      password.verify(plain, stored).pipe(Effect.catchTag("CryptoError", () => Effect.succeed(false))),
 
-const timingSafeEqual = (a: Uint8Array, b: Uint8Array): boolean => {
-  if (a.length !== b.length) return false
-  let diff = 0
-  for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!
-  return diff === 0
-}
+    /** A random, URL-safe secret token with a recognizable prefix. */
+    generateToken: (prefix: string) =>
+      random.randomBytes(TOKEN_BYTES).pipe(Effect.map((bytes) => `${prefix}${Base64Url.encode(bytes)}`)),
 
-const derive = (
-  { password, salt, iterations }: { readonly password: string; readonly salt: Uint8Array; readonly iterations: number }
-) =>
-  Effect.promise(async () => {
-    const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"])
-    const bits = await crypto.subtle.deriveBits(
-      { name: "PBKDF2", hash: "SHA-256", salt: salt as Uint8Array<ArrayBuffer>, iterations },
-      key,
-      KEY_BITS
-    )
-    return new Uint8Array(bits)
-  })
+    /** Tokens are stored as SHA-256 hashes, never in plaintext. */
+    sha256: (value: string) => digest.digestHex(Digest.sha256, encoder.encode(value)),
 
-const make = {
-  /** Hashes a password as `pbkdf2$<iterations>$<salt>$<hash>`. */
-  hashPassword: (password: string) =>
-    Effect.gen(function*() {
-      const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES))
-      const hash = yield* derive({ password, salt, iterations: ITERATIONS })
-      return `pbkdf2$${ITERATIONS}$${toBase64Url(salt)}$${toBase64Url(hash)}`
-    }),
+    randomId: random.uuidV4()
+  }
+})
 
-  verifyPassword: ({ password, stored }: { readonly password: string; readonly stored: string }) =>
-    Effect.gen(function*() {
-      const [scheme, iterations, salt, hash] = stored.split("$")
-      if (scheme !== "pbkdf2" || !iterations || !salt || !hash) return false
-      const expected = fromBase64Url(hash)
-      const actual = yield* derive({ password, salt: fromBase64Url(salt), iterations: Number(iterations) })
-      return timingSafeEqual(actual, expected)
-    }),
-
-  /** A random, URL-safe secret token with a recognizable prefix. */
-  generateToken: (prefix: string) =>
-    Effect.sync(() => `${prefix}${toBase64Url(crypto.getRandomValues(new Uint8Array(32)))}`),
-
-  /** Tokens are stored as SHA-256 hashes, never in plaintext. */
-  sha256: (value: string) =>
-    Effect.promise(() => crypto.subtle.digest("SHA-256", encoder.encode(value))).pipe(Effect.map(toHex)),
-
-  randomId: Effect.sync(() => crypto.randomUUID())
-}
-
-export class Crypto extends Context.Service<Crypto, typeof make>()("@lamatic/server/Crypto") {
-  static readonly layer = Layer.succeed(Crypto)(make)
+export class Crypto extends Context.Service<Crypto, Effect.Success<typeof make>>()("@lamatic/server/Crypto") {
+  static readonly layer = Layer.effect(Crypto)(make).pipe(
+    Layer.provide(Password.layer({ algorithm: PASSWORD_ALGORITHM })),
+    Layer.provide([Kdf.layerWebCrypto, Digest.layerWebCrypto, SecureRandom.layerWebCrypto])
+  )
 }
