@@ -1,12 +1,13 @@
 import { AuthSession, EmailTaken, InvalidCredentials, Unauthorized, User, type UserId } from "@lamatic/shared"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SqlClient from "effect/sql/SqlClient"
 import { Crypto } from "./Crypto.ts"
 
 const SESSION_TOKEN_PREFIX = "lms_"
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
+const SESSION_TTL_DAYS = 30
 
 interface UserRow {
   readonly id: string
@@ -28,10 +29,10 @@ const make = Effect.gen(function*() {
     const token = yield* crypto.generateToken(SESSION_TOKEN_PREFIX)
     const tokenHash = yield* crypto.sha256(token)
     const id = yield* crypto.randomId
-    const now = yield* crypto.now
-    const expiresAt = new Date(now.getTime() + SESSION_TTL_MS).toISOString()
+    const now = yield* DateTime.now
+    const expiresAt = DateTime.formatIso(DateTime.add(now, { days: SESSION_TTL_DAYS }))
     yield* sql`INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at)
-      VALUES (${id}, ${user.id}, ${tokenHash}, ${expiresAt}, ${now.toISOString()})`
+      VALUES (${id}, ${user.id}, ${tokenHash}, ${expiresAt}, ${DateTime.formatIso(now)})`
     return new AuthSession({ token, user })
   })
 
@@ -43,7 +44,7 @@ const make = Effect.gen(function*() {
     }
     const id = yield* crypto.randomId
     const passwordHash = yield* crypto.hashPassword(input.password)
-    const createdAt = (yield* crypto.now).toISOString()
+    const createdAt = (yield* DateTime.nowAsDate).toISOString()
     yield* sql`INSERT INTO users (id, email, password_hash, created_at)
       VALUES (${id}, ${email}, ${passwordHash}, ${createdAt})`
     return yield* createSession(toUser({ id, email, created_at: createdAt }))
@@ -67,7 +68,7 @@ const make = Effect.gen(function*() {
 
   const userForSession = Effect.fn("Auth.userForSession")(function*(token: string) {
     const tokenHash = yield* crypto.sha256(token)
-    const now = (yield* crypto.now).toISOString()
+    const now = (yield* DateTime.nowAsDate).toISOString()
     const [row] = yield* sql<UserRow>`SELECT users.* FROM sessions
       JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ${tokenHash} AND sessions.expires_at > ${now}`
@@ -81,7 +82,7 @@ const make = Effect.gen(function*() {
       FROM api_tokens JOIN users ON users.id = api_tokens.user_id
       WHERE api_tokens.token_hash = ${tokenHash} AND api_tokens.revoked_at IS NULL`
     if (!row) return yield* unauthorized
-    const now = (yield* crypto.now).toISOString()
+    const now = (yield* DateTime.nowAsDate).toISOString()
     yield* sql`UPDATE api_tokens SET last_used_at = ${now} WHERE id = ${row.token_id}`
     return toUser(row)
   }, Effect.catchTag("SqlError", Effect.die))

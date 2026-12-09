@@ -68,9 +68,7 @@ const make = {
   sha256: (value: string) =>
     Effect.promise(() => crypto.subtle.digest("SHA-256", encoder.encode(value))).pipe(Effect.map(toHex)),
 
-  randomId: Effect.sync(() => crypto.randomUUID()),
-
-  now: Effect.sync(() => new Date())
+  randomId: Effect.sync(() => crypto.randomUUID())
 }
 
 export class Crypto extends Context.Service<Crypto, typeof make>()("@lamatic/server/Crypto") {

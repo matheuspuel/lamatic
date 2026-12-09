@@ -10,6 +10,7 @@ import {
   type UserId
 } from "@lamatic/shared"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
@@ -74,7 +75,7 @@ const make = Effect.gen(function*() {
 
   const create = Effect.fn("Workflows.create")(function*(userId: UserId, input: CreateWorkflowInput) {
     const id = yield* crypto.randomId
-    const createdAt = (yield* crypto.now).toISOString()
+    const createdAt = (yield* DateTime.nowAsDate).toISOString()
     yield* sql`INSERT INTO workflows (id, user_id, name, steps_json, created_at)
       VALUES (${id}, ${userId}, ${input.name}, ${JSON.stringify(input.steps)}, ${createdAt})`
     return new Workflow({ id: id as WorkflowId, name: input.name, steps: input.steps, createdAt })
@@ -84,7 +85,7 @@ const make = Effect.gen(function*() {
     const workflow = yield* get(userId, id)
     const result = runSteps(workflow.steps, text)
     const runId = yield* crypto.randomId
-    const createdAt = (yield* crypto.now).toISOString()
+    const createdAt = (yield* DateTime.nowAsDate).toISOString()
     yield* sql`INSERT INTO workflow_runs (id, workflow_id, user_id, input, output, trace_json, created_at)
       VALUES (${runId}, ${id}, ${userId}, ${text}, ${result.output}, ${JSON.stringify(result.trace)}, ${createdAt})`
     return new WorkflowRun({

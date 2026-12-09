@@ -6,6 +6,7 @@ import {
   type UserId
 } from "@lamatic/shared"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -46,7 +47,7 @@ const make = Effect.gen(function*() {
     const token = yield* crypto.generateToken(API_TOKEN_PREFIX)
     const tokenHash = yield* crypto.sha256(token)
     const id = yield* crypto.randomId
-    const createdAt = (yield* crypto.now).toISOString()
+    const createdAt = (yield* DateTime.nowAsDate).toISOString()
     const prefix = token.slice(0, API_TOKEN_PREFIX.length + 6)
     yield* sql`INSERT INTO api_tokens (id, user_id, name, token_prefix, token_hash, created_at)
       VALUES (${id}, ${userId}, ${name}, ${prefix}, ${tokenHash}, ${createdAt})`
@@ -60,7 +61,7 @@ const make = Effect.gen(function*() {
     const [row] = yield* sql<{ id: string }>`SELECT id FROM api_tokens
       WHERE id = ${id} AND user_id = ${userId} AND revoked_at IS NULL`
     if (!row) return yield* new ApiTokenNotFound({ tokenId: id })
-    const now = (yield* crypto.now).toISOString()
+    const now = (yield* DateTime.nowAsDate).toISOString()
     yield* sql`UPDATE api_tokens SET revoked_at = ${now} WHERE id = ${id} AND user_id = ${userId}`
   }, Effect.catchTag("SqlError", Effect.die))
 
