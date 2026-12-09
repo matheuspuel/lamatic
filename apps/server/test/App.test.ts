@@ -38,9 +38,11 @@ describe("App (RPC + HTTP API)", () => {
       const login = yield* anonymous.Login({ email: "ADA@example.com", password: "password123" })
       expect(login.user.id).toBe(session.user.id)
 
-      yield* anonymous.Logout({ token: login.token })
-      const loggedOut = yield* makeRpcClient(server.fetch, login.token)
-      expect((yield* Effect.flip(loggedOut.Me()))._tag).toBe("Unauthorized")
+      const loggedIn = yield* makeRpcClient(server.fetch, login.token)
+      yield* loggedIn.Logout()
+      expect((yield* Effect.flip(loggedIn.Me()))._tag).toBe("Unauthorized")
+      // Only the session that logged out ends: the signup session still works.
+      expect((yield* client.Me()).id).toBe(session.user.id)
     }))
 
   it.effect("rejects RPCs without a valid session", () =>
