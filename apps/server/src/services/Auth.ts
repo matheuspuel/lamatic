@@ -59,21 +59,21 @@ const make = Effect.gen(function*() {
     return yield* createSession(toUser(row))
   }, Effect.catchTag("SqlError", Effect.die))
 
-  const logout = Effect.fn("Auth.logout")(function*(token: string) {
-    const tokenHash = yield* crypto.sha256(token)
-    yield* sql`DELETE FROM sessions WHERE token_hash = ${tokenHash}`
+  const logout = Effect.fn("Auth.logout")(function*(sessionId: string) {
+    yield* sql`DELETE FROM sessions WHERE id = ${sessionId}`
   }, Effect.catchTag("SqlError", Effect.die))
 
   const unauthorized = new Unauthorized({ message: "Missing or invalid credentials" })
 
-  const userForSession = Effect.fn("Auth.userForSession")(function*(token: string) {
+  /** Resolves a session token to its session id and user. */
+  const authenticateSession = Effect.fn("Auth.authenticateSession")(function*(token: string) {
     const tokenHash = yield* crypto.sha256(token)
     const now = (yield* DateTime.nowAsDate).toISOString()
-    const [row] = yield* sql<UserRow>`SELECT users.* FROM sessions
-      JOIN users ON users.id = sessions.user_id
+    const [row] = yield* sql<UserRow & { session_id: string }>`SELECT users.*, sessions.id AS session_id
+      FROM sessions JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ${tokenHash} AND sessions.expires_at > ${now}`
     if (!row) return yield* unauthorized
-    return toUser(row)
+    return { sessionId: row.session_id, user: toUser(row) }
   }, Effect.catchTag("SqlError", Effect.die))
 
   const userForApiToken = Effect.fn("Auth.userForApiToken")(function*(token: string) {
@@ -87,7 +87,7 @@ const make = Effect.gen(function*() {
     return toUser(row)
   }, Effect.catchTag("SqlError", Effect.die))
 
-  return { signup, login, logout, userForSession, userForApiToken } as const
+  return { signup, login, logout, authenticateSession, userForApiToken } as const
 })
 
 export class Auth extends Context.Service<Auth, Effect.Success<typeof make>>()("@lamatic/server/Auth") {

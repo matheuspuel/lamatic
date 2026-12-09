@@ -42,7 +42,7 @@ export const App = () => {
   }
 
   const logout = async () => {
-    if (token) await rpc((client) => client.Logout({ token })).catch(() => undefined)
+    if (token) await rpc((client) => client.Logout()).catch(() => undefined)
     sessionToken.clear()
     queryClient.clear()
     setToken(null)

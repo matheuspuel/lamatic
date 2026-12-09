@@ -21,12 +21,17 @@ import {
 /** The authenticated user for the current request. */
 export class CurrentUser extends Context.Service<CurrentUser, User>()("@lamatic/CurrentUser") {}
 
+/** The login session that authenticated the current request. */
+export class CurrentSession extends Context.Service<CurrentSession, {
+  readonly id: string
+}>()("@lamatic/CurrentSession") {}
+
 /**
  * Authenticates RPC requests using the `Authorization: Bearer <session token>`
- * header and provides the `CurrentUser`.
+ * header and provides the `CurrentUser` and `CurrentSession`.
  */
 export class AuthMiddleware extends RpcMiddleware.Service<AuthMiddleware, {
-  provides: CurrentUser
+  provides: CurrentUser | CurrentSession
 }>()("@lamatic/AuthMiddleware", {
   error: Unauthorized
 }) {}
@@ -42,12 +47,13 @@ export class AuthRpcs extends RpcGroup.make(
     payload: { email: Schema.String, password: Schema.String },
     success: AuthSession,
     error: InvalidCredentials
-  }),
-  Rpc.make("Logout", { payload: { token: Schema.String } })
+  })
 ) {}
 
 /** RPCs that require a logged-in user. */
 export class AppRpcs extends RpcGroup.make(
+  /** Ends the session that authenticated the request. */
+  Rpc.make("Logout"),
   Rpc.make("Me", { success: User }),
   Rpc.make("ListWorkflows", { success: Schema.Array(Workflow) }),
   Rpc.make("CreateWorkflow", { payload: CreateWorkflowInput, success: Workflow }),
