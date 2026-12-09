@@ -1,4 +1,4 @@
-import { AuthMiddleware, CurrentUser, LamaticRpcs, Unauthorized } from "@lamatic/shared"
+import { AuthMiddleware, CurrentSession, CurrentUser, LamaticRpcs, Unauthorized } from "@lamatic/shared"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { ApiTokens } from "../services/ApiTokens.ts"
@@ -20,8 +20,11 @@ export const AuthMiddlewareLive = Layer.effect(AuthMiddleware)(
       Effect.gen(function*() {
         const token = bearerToken(headers["authorization"])
         if (!token) return yield* new Unauthorized({ message: "Missing session token" })
-        const user = yield* auth.userForSession(token)
-        return yield* Effect.provideService(effect, CurrentUser, user)
+        const { sessionId, user } = yield* auth.authenticateSession(token)
+        return yield* effect.pipe(
+          Effect.provideService(CurrentUser, user),
+          Effect.provideService(CurrentSession, { id: sessionId })
+        )
       })
   })
 )
@@ -35,7 +38,11 @@ export const RpcHandlersLive = LamaticRpcs.toLayer(
     return LamaticRpcs.of({
       Signup: (input) => auth.signup(input),
       Login: (input) => auth.login(input),
-      Logout: ({ token }) => auth.logout(token),
+      Logout: () =>
+        Effect.gen(function*() {
+          const session = yield* CurrentSession
+          yield* auth.logout(session.id)
+        }),
       Me: () => withUser(Effect.succeed),
       ListWorkflows: () => withUser((user) => workflows.list(user.id)),
       CreateWorkflow: (input) => withUser((user) => workflows.create({ userId: user.id, input })),

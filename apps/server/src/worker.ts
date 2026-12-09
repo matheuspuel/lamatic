@@ -1,10 +1,13 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as SQL from "@alchemy.run/cloudflare/D1/SQL"
+import * as Alchemy from "alchemy"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as HttpRouter from "effect/http/HttpRouter"
 import { AppLive } from "./App.ts"
 import { Database } from "./Database.ts"
+import { workerName } from "./workerName.ts"
 
 /**
  * The API Worker: serves Effect RPC at `/rpc` (web client) and the public
@@ -12,11 +15,13 @@ import { Database } from "./Database.ts"
  */
 export default Cloudflare.Worker(
   "Api",
-  {
+  Effect.map(Effect.serviceOption(Alchemy.Stage), (stage) => ({
+    // Predictable names in production and PR previews (see `workerName`).
+    ...Option.match(stage, { onNone: () => ({}), onSome: (stage) => workerName("lamatic-api", stage) }),
     main: import.meta.url,
     // `alchemy dev` serves the API here (the e2e tests rely on fixed ports).
     dev: { port: 1337, strictPort: true }
-  },
+  })),
   Effect.gen(function*() {
     // Construction phase: runs once per isolate (and at deploy time to
     // collect bindings).
