@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SqlClient from "effect/sql/SqlClient"
 import { Crypto } from "./Crypto.ts"
-import { dieOnSqlError } from "./Sql.ts"
 
 const SESSION_TOKEN_PREFIX = "lms_"
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
@@ -48,7 +47,7 @@ const make = Effect.gen(function*() {
     yield* sql`INSERT INTO users (id, email, password_hash, created_at)
       VALUES (${id}, ${email}, ${passwordHash}, ${createdAt})`
     return yield* createSession(toUser({ id, email, created_at: createdAt }))
-  })
+  }, Effect.catchTag("SqlError", Effect.die))
 
   const login = Effect.fn("Auth.login")(function*(input: { readonly email: string; readonly password: string }) {
     const [row] = yield* sql<UserRow>`SELECT * FROM users WHERE email = ${normalizeEmail(input.email)}`
@@ -57,12 +56,12 @@ const make = Effect.gen(function*() {
       return yield* new InvalidCredentials({ message: "Invalid email or password" })
     }
     return yield* createSession(toUser(row))
-  })
+  }, Effect.catchTag("SqlError", Effect.die))
 
   const logout = Effect.fn("Auth.logout")(function*(token: string) {
     const tokenHash = yield* crypto.sha256(token)
     yield* sql`DELETE FROM sessions WHERE token_hash = ${tokenHash}`
-  })
+  }, Effect.catchTag("SqlError", Effect.die))
 
   const unauthorized = new Unauthorized({ message: "Missing or invalid credentials" })
 
@@ -74,7 +73,7 @@ const make = Effect.gen(function*() {
       WHERE sessions.token_hash = ${tokenHash} AND sessions.expires_at > ${now}`
     if (!row) return yield* unauthorized
     return toUser(row)
-  })
+  }, Effect.catchTag("SqlError", Effect.die))
 
   const userForApiToken = Effect.fn("Auth.userForApiToken")(function*(token: string) {
     const tokenHash = yield* crypto.sha256(token)
@@ -85,15 +84,9 @@ const make = Effect.gen(function*() {
     const now = (yield* crypto.now).toISOString()
     yield* sql`UPDATE api_tokens SET last_used_at = ${now} WHERE id = ${row.token_id}`
     return toUser(row)
-  })
+  }, Effect.catchTag("SqlError", Effect.die))
 
-  return {
-    signup: (input: { readonly email: string; readonly password: string }) => dieOnSqlError(signup(input)),
-    login: (input: { readonly email: string; readonly password: string }) => dieOnSqlError(login(input)),
-    logout: (token: string) => dieOnSqlError(logout(token)),
-    userForSession: (token: string) => dieOnSqlError(userForSession(token)),
-    userForApiToken: (token: string) => dieOnSqlError(userForApiToken(token))
-  } as const
+  return { signup, login, logout, userForSession, userForApiToken } as const
 })
 
 export class Auth extends Context.Service<Auth, Effect.Success<typeof make>>()("@lamatic/server/Auth") {

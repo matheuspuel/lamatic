@@ -10,7 +10,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SqlClient from "effect/sql/SqlClient"
 import { Crypto } from "./Crypto.ts"
-import { dieOnSqlError } from "./Sql.ts"
 
 export const API_TOKEN_PREFIX = "lmt_"
 
@@ -41,7 +40,7 @@ const make = Effect.gen(function*() {
       FROM api_tokens WHERE user_id = ${userId} AND revoked_at IS NULL
       ORDER BY created_at DESC, id`
     return rows.map(toInfo)
-  })
+  }, Effect.catchTag("SqlError", Effect.die))
 
   const create = Effect.fn("ApiTokens.create")(function*(userId: UserId, name: string) {
     const token = yield* crypto.generateToken(API_TOKEN_PREFIX)
@@ -55,7 +54,7 @@ const make = Effect.gen(function*() {
       token,
       info: toInfo({ id, name, token_prefix: prefix, created_at: createdAt, last_used_at: null })
     })
-  })
+  }, Effect.catchTag("SqlError", Effect.die))
 
   const revoke = Effect.fn("ApiTokens.revoke")(function*(userId: UserId, id: ApiTokenId) {
     const [row] = yield* sql<{ id: string }>`SELECT id FROM api_tokens
@@ -63,13 +62,9 @@ const make = Effect.gen(function*() {
     if (!row) return yield* new ApiTokenNotFound({ tokenId: id })
     const now = (yield* crypto.now).toISOString()
     yield* sql`UPDATE api_tokens SET revoked_at = ${now} WHERE id = ${id} AND user_id = ${userId}`
-  })
+  }, Effect.catchTag("SqlError", Effect.die))
 
-  return {
-    list: (userId: UserId) => dieOnSqlError(list(userId)),
-    create: (userId: UserId, name: string) => dieOnSqlError(create(userId, name)),
-    revoke: (userId: UserId, id: ApiTokenId) => dieOnSqlError(revoke(userId, id))
-  } as const
+  return { list, create, revoke } as const
 })
 
 export class ApiTokens extends Context.Service<ApiTokens, Effect.Success<typeof make>>()("@lamatic/server/ApiTokens") {
