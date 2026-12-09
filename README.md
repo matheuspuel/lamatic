@@ -2,6 +2,8 @@
 
 Build AI workflows in the browser, then run them from your code through the HTTP API or the TypeScript SDK.
 
+**Production:** https://lamatic.matheuspuel.workers.dev
+
 > **Status:** scaffold. A workflow is currently a list of text transformation steps (`uppercase`, `suffix`, ...). The dummy engine in `packages/shared/src/Engine.ts` is where real AI steps will go.
 
 ## Architecture
