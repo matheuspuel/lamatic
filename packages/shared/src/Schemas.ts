@@ -56,16 +56,14 @@ export class Workflow extends Schema.Class<Workflow>("Workflow")({
   createdAt: Timestamp
 }) {}
 
-export const CreateWorkflowInput = Schema.Struct({
+export class CreateWorkflowInput extends Schema.Opaque<CreateWorkflowInput>()(Schema.Struct({
   name: WorkflowName,
   steps: WorkflowSteps
-})
-export type CreateWorkflowInput = typeof CreateWorkflowInput.Type
+})) {}
 
-export const RunWorkflowInput = Schema.Struct({
+export class RunWorkflowInput extends Schema.Opaque<RunWorkflowInput>()(Schema.Struct({
   text: Schema.String
-})
-export type RunWorkflowInput = typeof RunWorkflowInput.Type
+})) {}
 
 export class WorkflowRun extends Schema.Class<WorkflowRun>("WorkflowRun")({
   id: WorkflowRunId,
