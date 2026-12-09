@@ -30,6 +30,9 @@ export default Alchemy.Stack(
     const api = yield* Api
 
     const web = yield* Cloudflare.Website.Vite("Web", {
+      // Fixed name in production (https://lamatic.matheuspuel.workers.dev);
+      // other stages keep Alchemy's derived per-stage name so they don't collide.
+      ...(stage === "prod" ? { name: "lamatic" } : {}),
       rootDir: "apps/web",
       dev: { port: 5173, strictPort: true },
       env: {
