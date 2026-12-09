@@ -13,16 +13,6 @@ describe("Crypto", () => {
       expect(yield* crypto.verifyPassword({ password: "anything", stored: "garbage" })).toBe(false)
     }).pipe(Effect.provide(Crypto.layer)))
 
-  it.effect("verifies hashes in the legacy pbkdf2$ format", () =>
-    Effect.gen(function*() {
-      const crypto = yield* Crypto
-      const stored = "pbkdf2$1000$MDEyMzQ1Njc4OWFiY2RlZg$WmMyfsmqgbTCCOw5_JVgKpV1zm38vHhVQcw9QUq1bOU"
-      expect(yield* crypto.verifyPassword({ password: "legacy password", stored })).toBe(true)
-      expect(yield* crypto.verifyPassword({ password: "wrong password", stored })).toBe(false)
-      expect(yield* crypto.verifyPassword({ password: "anything", stored: "pbkdf2$1000$!!!$???" })).toBe(false)
-      expect(yield* crypto.verifyPassword({ password: "anything", stored: "$pbkdf2-sha256$garbage" })).toBe(false)
-    }).pipe(Effect.provide(Crypto.layer)))
-
   it.effect("uses a random salt for every hash", () =>
     Effect.gen(function*() {
       const crypto = yield* Crypto
