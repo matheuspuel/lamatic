@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM"],
     "types": ["node"]
   },
-  "include": ["alchemy.run.ts", "vitest.config.ts"]
+  "include": ["alchemy.run.ts", "stacks/*.ts", "vitest.config.ts"]
 }

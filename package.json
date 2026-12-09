@@ -12,6 +12,7 @@
     "deploy": "alchemy deploy",
     "destroy": "alchemy destroy",
     "plan": "alchemy plan",
+    "deploy:github": "alchemy deploy --config stacks/github.ts --profile admin --stage prod",
     "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r --parallel typecheck",
     "test": "vitest run",
     "test:watch": "vitest",

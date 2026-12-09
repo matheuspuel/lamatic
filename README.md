@@ -103,17 +103,27 @@ The preview comment is a `GitHub.Comment` resource in `alchemy.run.ts`. It is de
 
 ### One-time setup
 
-1. Create a Cloudflare API token that can edit Workers, D1 and the account's Secrets Store.
-2. Log in locally and bootstrap Alchemy's Cloudflare state store. It is a Worker plus Durable Object in your account that holds stack state for every stage. CI fails if the store doesn't exist.
+1. Log in locally and bootstrap Alchemy's Cloudflare state store. It is a Worker plus Durable Object in your account that holds stack state for every stage. CI fails if the store doesn't exist.
    ```bash
    pnpm alchemy profile edit --add Cloudflare
    ```
    ```bash
    pnpm alchemy state bootstrap
    ```
-3. In the GitHub repository settings:
-   - Add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-   - Create the environments `preview` and `production`. Add protection rules to `production` if you want manual approval.
+2. Create an `admin` profile. Its Cloudflare credential must be able to create API tokens, so choose **API Token or API Key** at the prompt, not OAuth. Use either the Global API Key with your email, or a token with `User > API Tokens > Write` and `Account > API Tokens > Write`. For GitHub, choose the GitHub CLI (`gh auth login` first) or a personal access token with the `repo` scope.
+   ```bash
+   pnpm alchemy profile create admin
+   ```
+   ```bash
+   pnpm alchemy profile edit --profile admin --add Cloudflare --add GitHub --config stacks/github.ts
+   ```
+   This credential can mint tokens with any scope, so treat it like root. Keep the `default` profile on a narrowly scoped credential for everyday deploys, and use `admin` only for the GitHub stack.
+3. Deploy the GitHub stack (`stacks/github.ts`):
+   ```bash
+   pnpm run deploy:github
+   ```
+   This creates a least-privilege Cloudflare token, `lamatic-ci`, for Workers, D1, the Secrets Store, Account Settings and Workers Tail. It then writes it to the repository as the Actions secret `CLOUDFLARE_API_TOKEN`, and writes the account ID as the Actions variable `CLOUDFLARE_ACCOUNT_ID`. The stack's state is in the Cloudflare state store under the `prod` stage, so any admin who re-runs it updates the same token. Re-run it only to rotate the token or change its permissions. `alchemy destroy --config stacks/github.ts --profile admin --stage prod` revokes the token and removes the secret and the variable.
+4. In the GitHub repository settings, create the environments `preview` and `production`. Add protection rules to `production` if you want manual approval.
 
 ### Manual deploys
 
