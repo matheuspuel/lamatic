@@ -60,7 +60,7 @@ export interface PromiseClient {
   readonly workflows: {
     readonly list: () => Promise<ReadonlyArray<Workflow>>
     readonly get: (id: string) => Promise<Workflow>
-    readonly run: (id: string, input: RunWorkflowInput | { readonly text: string }) => Promise<WorkflowRun>
+    readonly run: (id: string, input: RunWorkflowInput) => Promise<WorkflowRun>
   }
   /** Releases the client's resources. */
   readonly dispose: () => Promise<void>
