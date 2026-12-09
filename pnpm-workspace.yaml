@@ -1,0 +1,26 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+catalog:
+  effect: 4.2.1
+  "@effect/vitest": 4.2.1
+  "@effect/platform-node": 4.2.1
+  "@effect/sql-sqlite-node": 4.2.1
+  alchemy: 2.0.0-beta.88
+  "@alchemy.run/cloudflare": 2.0.0-beta.88
+  "@alchemy.run/github": 2.0.0-beta.88
+  "@cloudflare/workers-types": ^5.20261207.1
+  "@types/node": ^24.19.4
+  typescript: ^7.0.2
+  vitest: ^5.1.2
+
+# Packages allowed to run install scripts (workerd downloads its binary).
+allowBuilds:
+  workerd: true
+
+# tsdown asks to install agent skills; not needed.
+permissions:
+  tsdown:
+    skills: false

@@ -1,0 +1,16 @@
+{
+  "name": "@lamatic/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@lamatic/sdk": "workspace:*",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}
